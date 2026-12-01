@@ -155,7 +155,7 @@ class PollService {
       await _poll();
     } catch (e) {
       _failures++; // never let one bad response end the loop
-      _emit('Offline — mencoba lagi');
+      _emit('Offline, mencoba lagi');
     } finally {
       _fetching = false;
     }
@@ -213,7 +213,7 @@ class PollService {
           // sendNoRedirect already raised deviceUnauthorized; StationScreen
           // swaps to the re-activate screen. Polling again can't help.
           stop();
-          _emit('Perangkat tidak terdaftar — aktivasi ulang');
+          _emit('Perangkat tidak terdaftar, aktivasi ulang');
           return;
         case 429:
           final s = int.tryParse(res.headers['retry-after'] ?? '');
@@ -222,7 +222,7 @@ class PollService {
           } else {
             _failures++;
           }
-          _emit('Server sibuk — mencoba lagi');
+          _emit('Server sibuk, mencoba lagi');
           return;
         default:
           throw HttpException('pending fetch failed: ${res.statusCode}');
@@ -230,7 +230,7 @@ class PollService {
     } catch (e) {
       // Network down, 5xx, timeout — transient on a phone; back off.
       _failures++;
-      _emit('Offline — mencoba lagi');
+      _emit('Offline, mencoba lagi');
       return;
     }
     _failures = 0;

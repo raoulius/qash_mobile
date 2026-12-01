@@ -110,7 +110,7 @@ class ReverbService {
         cancelOnError: true,
       );
     } catch (e) {
-      _emit('Gagal terhubung — mencoba lagi');
+      _emit('Gagal terhubung, mencoba lagi');
       _scheduleReconnect();
     }
   }
@@ -157,7 +157,7 @@ class ReverbService {
         'data': {'channel': _channelName, 'auth': auth},
       });
     } catch (e) {
-      _emit('Autentikasi gagal — mencoba lagi');
+      _emit('Autentikasi gagal, mencoba lagi');
       // Close socket so the reconnect loop retries with a fresh connection
       _socket?.close();
     }
@@ -197,7 +197,7 @@ class ReverbService {
       if (!_disposed) onSubscription(false);
     }
     if (!_disposed) {
-      _emit('Terputus — menyambung ulang…');
+      _emit('Terputus, menyambung ulang…');
       _scheduleReconnect();
     }
   }

@@ -57,17 +57,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildBody() {
     if (_loading && _stats == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const _Skeleton();
     }
     if (_error != null) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
       return ListView(
-        children: const [
-          SizedBox(height: 100),
+        padding: const EdgeInsets.all(32),
+        children: [
+          const SizedBox(height: 48),
           Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24),
-              child: Text('Gagal memuat dashboard. Tarik ke bawah untuk mencoba lagi.',
-                  textAlign: TextAlign.center),
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(color: scheme.surfaceContainerHigh, shape: BoxShape.circle),
+              child: Icon(Icons.cloud_off_rounded, size: 40, color: scheme.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text('Dashboard tidak bisa dimuat', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(
+            'Ringkasan penjualan lengkap tetap ada di backoffice Qash.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Coba lagi'),
             ),
           ),
         ],
@@ -75,7 +95,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final stats = _stats!;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
         GridView.count(
           crossAxisCount: 2,
@@ -331,6 +351,39 @@ class _OrderBreakdownCard extends StatelessWidget {
           Text('$count', style: const TextStyle(fontWeight: FontWeight.bold)),
         ],
       ),
+    );
+  }
+}
+
+/// Placeholder shaped like the loaded dashboard (KPI grid, two charts).
+class _Skeleton extends StatelessWidget {
+  const _Skeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.surfaceContainerHigh;
+    Widget block(double h) => Container(
+          height: h,
+          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(20)),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.4,
+          children: [for (var i = 0; i < 4; i++) block(0)],
+        ),
+        const SizedBox(height: 16),
+        block(300),
+        const SizedBox(height: 16),
+        block(260),
+      ],
     );
   }
 }

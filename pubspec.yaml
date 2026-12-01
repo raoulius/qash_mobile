@@ -45,6 +45,19 @@ flutter:
     - assets/brand/main_logo_white.png
     - assets/brand/logotype_navy.png
     - assets/brand/logotype_white.png
+  # Plus Jakarta Sans (Tokotype, OFL - see assets/fonts/OFL.txt).
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
 
 # Launcher icons and splash are generated into android/ and ios/ (committed).
 # The generators are NOT kept as dev_dependencies: esc_pos_utils pins image 3,
