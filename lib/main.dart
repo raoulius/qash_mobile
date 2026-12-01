@@ -476,8 +476,12 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
         ),
         actions: [
           PopupMenuButton<String>(
-            onSelected: (v) { if (v == 'reset') _resetDevice(); },
+            onSelected: (v) {
+              if (v == 'reset') _resetDevice();
+              if (v == 'privacy') StationNative.openUrl(StationNative.privacyUrl);
+            },
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'privacy', child: Text('Kebijakan privasi')),
               const PopupMenuItem(value: 'reset', child: Text('Reset perangkat…')),
             ],
           ),

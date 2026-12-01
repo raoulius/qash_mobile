@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'config_service.dart';
 import 'device_config.dart';
+import '../station_native.dart';
 
 /// Pairing codes are 4–12 chars (4 today, 8 once the server sets
 /// QASH_PRINT_PAIRING_CODE_LENGTH=8), single-use, valid 15 minutes.
@@ -98,6 +99,11 @@ class _SetupScreenState extends State<SetupScreen> {
                     child: _loading
                         ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('Aktifkan'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => StationNative.openUrl(StationNative.privacyUrl),
+                    child: const Text('Kebijakan privasi'),
                   ),
                 ],
               ),

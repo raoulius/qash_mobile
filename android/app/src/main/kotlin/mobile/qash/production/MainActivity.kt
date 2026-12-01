@@ -33,6 +33,11 @@ class MainActivity : FlutterActivity() {
                         stopService(Intent(this, StationService::class.java))
                         result.success(null)
                     }
+                    "openUrl" -> {
+                        // No browser installed: fail quietly rather than crash.
+                        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(call.arguments as String))) } catch (_: Exception) {}
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

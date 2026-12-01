@@ -19,6 +19,15 @@ class StationNative {
     if (Platform.isAndroid) await _ch.invokeMethod('startForeground', stationLabel);
   }
 
+  /// Public privacy policy; Google Play requires a link to it inside the app.
+  static const privacyUrl = 'https://home.withqash.com/privasi#aplikasi';
+
+  /// Opens [url] in the browser. Android only (the iOS side has no handler).
+  static Future<void> openUrl(String url) async {
+    if (!Platform.isAndroid) return;
+    await _ch.invokeMethod('openUrl', url);
+  }
+
   static Future<void> stop() async {
     if (!Platform.isAndroid && !Platform.isIOS) return;
     await _ch.invokeMethod('keepScreenOn', false);
