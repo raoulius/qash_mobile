@@ -1,4 +1,4 @@
-package com.qashmobile.app
+package mobile.qash.production
 
 import android.app.Notification
 import android.app.NotificationChannel

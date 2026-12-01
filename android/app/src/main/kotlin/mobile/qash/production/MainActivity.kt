@@ -1,4 +1,4 @@
-package com.qashmobile.app
+package mobile.qash.production
 
 import android.content.Intent
 import android.view.WindowManager
