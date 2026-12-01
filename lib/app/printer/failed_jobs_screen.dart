@@ -6,6 +6,7 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'print_queue.dart';
 
 class FailedJobsScreen extends StatefulWidget {
@@ -41,37 +42,44 @@ class _FailedJobsScreenState extends State<FailedJobsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gagal cetak')),
-      body: _jobs.isEmpty
-          ? const Center(child: Text('Tidak ada struk yang gagal.'))
-          : ListView.separated(
-              itemCount: _jobs.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, i) {
-                final job = _jobs[i];
-                return ListTile(
-                  leading: const Icon(Icons.error_outline),
-                  title: Text(_title(job)),
-                  subtitle: Text('${_when(job)} — ${job.lastError?.replaceFirst('Bad state: ', '') ?? 'gagal'}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.print),
-                        tooltip: 'Cetak ulang',
-                        onPressed: () => _reprint(job),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Hapus',
-                        onPressed: () => _remove(job),
-                      ),
-                    ],
+      appBar: AppBar(title: Image.asset(AppTheme.logo(context, 'logotype'), height: 24)),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Text('Gagal cetak', style: theme.textTheme.headlineMedium),
+          ),
+          Expanded(
+            child: _jobs.isEmpty
+                ? const _Empty()
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                    itemCount: _jobs.length + 1,
+                    separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 16 : 12),
+                    itemBuilder: (context, i) {
+                      if (i == 0) {
+                        return Text(
+                          '${_jobs.length} struk belum tercetak. Nyalakan printer, lalu cetak ulang.',
+                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        );
+                      }
+                      final job = _jobs[i - 1];
+                      return _JobCard(
+                        title: _title(job),
+                        when: _when(job),
+                        reason: job.lastError?.replaceFirst('Bad state: ', '') ?? 'Gagal dicetak',
+                        onReprint: () => _reprint(job),
+                        onRemove: () => _remove(job),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -112,5 +120,124 @@ class _FailedJobsScreenState extends State<FailedJobsScreen> {
     final t = DateTime.fromMicrosecondsSinceEpoch(us);
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
+  }
+}
+
+class _JobCard extends StatelessWidget {
+  final String title, when, reason;
+  final VoidCallback onReprint, onRemove;
+
+  const _JobCard({
+    required this.title,
+    required this.when,
+    required this.reason,
+    required this.onReprint,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = AppTheme.status(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: s.badContainer, shape: BoxShape.circle),
+                  child: Icon(Icons.receipt_long_rounded, size: 20, color: s.bad),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+                          Text(when, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                          const SizedBox(width: 8),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(reason, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const SizedBox(width: 54),
+                FilledButton.tonalIcon(
+                  onPressed: onReprint,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    backgroundColor: scheme.primaryContainer,
+                    foregroundColor: scheme.onPrimaryContainer,
+                  ),
+                  icon: const Icon(Icons.print_rounded, size: 18),
+                  label: const Text('Cetak ulang'),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Hapus dari daftar',
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = AppTheme.status(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(color: s.okContainer, shape: BoxShape.circle),
+              child: Icon(Icons.task_alt_rounded, size: 42, color: s.ok),
+            ),
+            const SizedBox(height: 24),
+            Text('Semua struk tercetak', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Text(
+                'Kalau ada struk yang gagal dicetak, struk itu muncul di sini dan bisa dicetak ulang.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
