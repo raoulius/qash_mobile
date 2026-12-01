@@ -124,6 +124,9 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
   /// seconds, so the buttons show progress instead of looking frozen.
   bool _searching = false;
 
+  /// The red stop button was pressed during a scan or connect.
+  bool _stopRequested = false;
+
   @override
   void initState() {
     super.initState();
@@ -156,7 +159,7 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
             PrinterConnectionState.connected =>
               'Terhubung: ${_printerService.connectedDevice?.name ?? 'printer'}',
             PrinterConnectionState.connecting => 'Menghubungkan…',
-            PrinterConnectionState.disconnected => 'Tidak terhubung',
+            PrinterConnectionState.disconnected => _printerService.reconnectPaused ? 'Diputus' : 'Tidak terhubung',
             PrinterConnectionState.error => 'Gagal terhubung',
           });
     });
@@ -218,7 +221,7 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
     // Bluetooth reconnect runs in parallel; UI updates via connectionState stream.
     _printerService.reconnectToLastKnown().then((reconnected) {
       if (!reconnected && mounted) {
-        setState(() => _printerStatus = 'Belum ada printer');
+        setState(() => _printerStatus = _printerService.reconnectPaused ? 'Diputus' : 'Belum ada printer');
       }
     });
   }
@@ -340,13 +343,14 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
 
   Future<void> _pickPrinter() async {
     if (_searching) return;
+    _stopRequested = false;
     setState(() {
       _searching = true;
       _printerStatus = 'Mencari printer…';
     });
     try {
       final devices = await _printerService.scan();
-      if (!mounted) return;
+      if (!mounted || _stopRequested) return;
       if (devices.isEmpty) {
         setState(() => _printerStatus = 'Printer tidak ditemukan');
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -396,7 +400,7 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
       try {
         await _printerService.connect(chosen);
       } catch (e) {
-        if (!mounted) return;
+        if (!mounted || _stopRequested) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal terhubung ke ${chosen.name}. Pastikan printer menyala.')),
         );
@@ -404,6 +408,21 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
     } finally {
       if (mounted) setState(() => _searching = false);
     }
+  }
+
+  /// Red button: stop scanning, drop the printer, and stop retrying it (each
+  /// failed retry makes Android show a "Cannot establish Bluetooth" toast).
+  Future<void> _stopPrinter() async {
+    _stopRequested = true;
+    await _printerService.stopAndDisconnect();
+    if (!mounted) return;
+    setState(() {
+      _searching = false;
+      _printerStatus = 'Diputus';
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Printer diputus. Struk tidak dicetak sampai printer dihubungkan lagi.'),
+    ));
   }
 
   Future<void> _resetDevice({bool confirm = true}) async {
@@ -564,6 +583,10 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
       return _Health(Icons.bluetooth_searching_rounded, scheme.onSurfaceVariant, scheme.surfaceContainerHigh,
           'Menghubungkan printer', 'Pastikan printer menyala dan dekat dengan HP ini.');
     }
+    if (printer != PrinterConnectionState.connected && _printerService.reconnectPaused && !_searching) {
+      return _Health(Icons.link_off_rounded, s.warn, s.warnContainer, 'Printer diputus',
+          'Struk tidak dicetak sampai printer dihubungkan lagi.');
+    }
     if (printer != PrinterConnectionState.connected) {
       return _Health(Icons.print_disabled_outlined, s.warn, s.warnContainer, 'Printer belum terhubung',
           'Hubungkan printer Bluetooth supaya struk bisa tercetak.');
@@ -581,6 +604,11 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
     final scheme = theme.colorScheme;
     final health = _health(context);
     final connected = _printerService.currentState == PrinterConnectionState.connected;
+    // Something is connected, searching, or retrying a printer in the background.
+    final showStop = connected ||
+        _searching ||
+        _printerService.currentState == PrinterConnectionState.connecting ||
+        (_printerService.hasRememberedPrinter && !_printerService.reconnectPaused);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final mismatch = _paperMismatch();
     final stationName = switch (cfg.stationType) {
@@ -688,6 +716,18 @@ class _StationScreenState extends State<StationScreen> with WidgetsBindingObserv
                             icon: _searching ? const _ButtonSpinner() : const Icon(Icons.bluetooth_searching_rounded),
                             label: Text(_searching ? 'Mencari printer…' : 'Hubungkan printer'),
                           ),
+                        if (!_permissionDenied && showStop) ...[
+                          const SizedBox(height: 10),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.error,
+                              foregroundColor: scheme.onError,
+                            ),
+                            onPressed: _stopPrinter,
+                            icon: Icon(connected ? Icons.link_off_rounded : Icons.stop_circle_outlined),
+                            label: Text(connected ? 'Putuskan printer' : 'Berhenti mencari printer'),
+                          ),
+                        ],
                       ],
                     ),
                   ),

@@ -58,6 +58,7 @@ class BluetoothPrinterService {
   static const _prefsKeyLastDeviceAddress = 'printer.lastDeviceAddress';
   static const _prefsKeyLastDeviceName = 'printer.lastDeviceName';
   static const _prefsKeyPaper = 'printer.paperWidth';
+  static const _prefsKeyPaused = 'printer.reconnectPaused';
 
   final _stateController = StreamController<PrinterConnectionState>.broadcast();
   Stream<PrinterConnectionState> get connectionState => _stateController.stream;
@@ -67,6 +68,17 @@ class BluetoothPrinterService {
 
   PrinterDeviceInfo? _connectedDevice;
   PrinterDeviceInfo? get connectedDevice => _connectedDevice;
+
+  /// Set by [stopAndDisconnect]: no automatic reconnect (bootstrap, 30s timer,
+  /// print queue) until the cashier connects a printer by hand again. Every
+  /// failed connect makes the plugin show an Android toast, so retrying a
+  /// printer that is switched off spams the screen.
+  bool _reconnectPaused = false;
+  bool get reconnectPaused => _reconnectPaused;
+
+  /// A printer was connected before, so the station keeps trying to reach it.
+  bool get hasRememberedPrinter => _rememberedAddress != null;
+  String? _rememberedAddress;
 
   // ---- Paper width ----------------------------------------------------
   // A printer cannot be asked its paper width (the plugin never hands back
@@ -122,10 +134,33 @@ class BluetoothPrinterService {
       _connectedDevice = device;
       _setState(PrinterConnectionState.connected);
       await _rememberDevice(device);
+      await _setPaused(false);
     } catch (e) {
-      _setState(PrinterConnectionState.error);
+      // Stopped by the cashier mid-connect: that is a disconnect, not an error.
+      _setState(_reconnectPaused ? PrinterConnectionState.disconnected : PrinterConnectionState.error);
       rethrow;
     }
+  }
+
+  /// Cancels a scan in flight, drops the printer and pauses every automatic
+  /// reconnect until the next manual connect.
+  Future<void> stopAndDisconnect() async {
+    await _setPaused(true);
+    cancelScan();
+    await disconnect();
+  }
+
+  /// Ends a running scan early; its future completes with an empty list.
+  void cancelScan() {
+    _scanSub?.cancel();
+    _scanSub = null;
+    if (_scanDone != null && !_scanDone!.isCompleted) _scanDone!.complete(const []);
+  }
+
+  Future<void> _setPaused(bool paused) async {
+    _reconnectPaused = paused;
+    final prefs = await SharedPreferences.getInstance();
+    paused ? await prefs.setBool(_prefsKeyPaused, true) : await prefs.remove(_prefsKeyPaused);
   }
 
   Future<void> disconnect() async {
@@ -164,7 +199,10 @@ class BluetoothPrinterService {
 
   Future<bool> _reconnect() async {
     final prefs = await SharedPreferences.getInstance();
-    final address = prefs.getString(_prefsKeyLastDeviceAddress);
+    _reconnectPaused = prefs.getBool(_prefsKeyPaused) ?? false;
+    _rememberedAddress = prefs.getString(_prefsKeyLastDeviceAddress);
+    if (_reconnectPaused) return false;
+    final address = _rememberedAddress = prefs.getString(_prefsKeyLastDeviceAddress);
     final name = prefs.getString(_prefsKeyLastDeviceName);
     if (address == null) return false;
 
@@ -178,6 +216,7 @@ class BluetoothPrinterService {
   }
 
   Future<void> _rememberDevice(PrinterDeviceInfo device) async {
+    _rememberedAddress = device.address;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKeyLastDeviceAddress, device.address);
     await prefs.setString(_prefsKeyLastDeviceName, device.name);
@@ -213,11 +252,14 @@ class BluetoothPrinterService {
     }
   }
 
+  StreamSubscription<dynamic>? _scanSub;
+  Completer<List<PrinterDeviceInfo>>? _scanDone;
+
   Future<List<PrinterDeviceInfo>> _androidScan(Duration timeout) async {
     final found = <PrinterDeviceInfo>[];
-    final completer = Completer<List<PrinterDeviceInfo>>();
+    final completer = _scanDone = Completer<List<PrinterDeviceInfo>>();
 
-    final sub = _androidManager
+    final sub = _scanSub = _androidManager
         .discovery(type: PrinterType.bluetooth, isBle: false)
         .listen((device) {
       found.add(PrinterDeviceInfo(
@@ -243,7 +285,9 @@ class BluetoothPrinterService {
         name: device.name,
         address: device.address,
         isBle: false,
-        autoConnect: true,
+        // false: the plugin's own loop retries every 1-5 s and shows a toast
+        // on each failure. The station's 30 s timer handles reconnects.
+        autoConnect: false,
       ),
     );
     if (!ok) throw StateError('Gagal terhubung ke printer');
