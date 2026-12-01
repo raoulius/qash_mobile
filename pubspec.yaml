@@ -1,7 +1,7 @@
 name: qash_mobile
 description: Qash print station — prints backoffice print jobs to a Bluetooth ESC/POS printer.
 publish_to: 'none'
-version: 0.1.0
+version: 0.2.0+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
